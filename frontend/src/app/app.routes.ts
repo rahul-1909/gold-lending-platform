@@ -20,25 +20,25 @@ import { LoanDetails } from './employee/loan-details/loan-details';
 
 export const routes: Routes = [
     { path: '', redirectTo: '/login', pathMatch: 'full' },
-    { path: 'login', loadComponent: () => import('./login/login').then(c => c.LoginComponent) },
-    { path: 'signup', loadComponent: () => import('./signup/signup').then(c => c.SignupComponent) },
+    { path: 'login', title: 'Sign in — Star Finance', loadComponent: () => import('./login/login').then(c => c.LoginComponent) },
+    { path: 'signup', title: 'Create account — Star Finance', loadComponent: () => import('./signup/signup').then(c => c.SignupComponent) },
     {
         path: '',
         component: MainLayoutComponent,
         children: [
-            { path: 'dashboard', component: CustomerDashboard, canActivate: [authGuard, customerGuard], resolve: { auth: authResolver } }, // UPDATED: Added resolver
-            { path: 'kyc', component: KycFormComponent, data: { isProfileView: true }, canActivate: [authGuard, customerGuard], resolve: { auth: authResolver } }, // UPDATED: Added resolver
-            { path: 'loan-application', component: LoanApplication, canActivate: [authGuard, customerGuard], resolve: { auth: authResolver } }, // UPDATED: Added resolver
-            { path: 'request-kyc-edit', component: RequestEditComponent, canActivate: [authGuard, customerGuard], resolve: { auth: authResolver } }, // UPDATED: Added resolver
-            { path: 'about-us', component: AboutUs },
-            { path: 'contact-us', component: ContactUs },
-            { path: 'terms-of-service', component: TermsOfService },
-            { path: 'privacy-policy', component: PrivacyPolicy },
-            { path: 'loan-agreement', component: LoanAgreement },
+            { path: 'dashboard', title: 'Dashboard — Star Finance', component: CustomerDashboard, canActivate: [authGuard, customerGuard], resolve: { auth: authResolver } }, // UPDATED: Added resolver
+            { path: 'kyc', title: 'KYC — Star Finance', component: KycFormComponent, data: { isProfileView: true }, canActivate: [authGuard, customerGuard], resolve: { auth: authResolver } }, // UPDATED: Added resolver
+            { path: 'loan-application', title: 'Apply for a loan — Star Finance', component: LoanApplication, canActivate: [authGuard, customerGuard], resolve: { auth: authResolver } }, // UPDATED: Added resolver
+            { path: 'request-kyc-edit', title: 'Request a KYC change — Star Finance', component: RequestEditComponent, canActivate: [authGuard, customerGuard], resolve: { auth: authResolver } }, // UPDATED: Added resolver
+            { path: 'about-us', title: 'About us — Star Finance', component: AboutUs },
+            { path: 'contact-us', title: 'Contact us — Star Finance', component: ContactUs },
+            { path: 'terms-of-service', title: 'Terms of service — Star Finance', component: TermsOfService },
+            { path: 'privacy-policy', title: 'Privacy policy — Star Finance', component: PrivacyPolicy },
+            { path: 'loan-agreement', title: 'Loan agreement — Star Finance', component: LoanAgreement },
         ]
     },
     {
-        path: 'employee',
+        path: 'employee', title: 'Staff portal — Star Finance',
         component: EmployeeLayout,
         canActivate: [authGuard], 
         loadChildren: () => import('./employee/employee-routing.module').then(m => m.employeeRoutes)

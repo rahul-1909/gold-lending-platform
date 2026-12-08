@@ -1,59 +1,15 @@
-<footer class="bg-[#060911] text-slate-400 border-t border-slate-800/80">
-  <div class="container mx-auto px-6 py-12">
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
-      
-      <div class="md:col-span-2 space-y-3">
-        <div class="flex items-center space-x-3">
-          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 via-yellow-500 to-amber-600 p-0.5 shadow-md shadow-amber-500/20">
-            <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
-              <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2L14.39 8.26L21 9.27L16.5 14.14L17.77 21L12 17.77L6.23 21L7.5 14.14L3 9.27L9.61 8.26L12 2Z"/>
-              </svg>
-            </div>
-          </div>
-          <span class="text-xl font-black tracking-tight text-white">Star Finance</span>
-        </div>
-        <p class="text-sm text-slate-400 max-w-sm leading-relaxed">
-          India's institutional-grade digital bullion credit platform. Providing instant, transparent, and bank-safeguarded gold liquidity.
-        </p>
-        <div class="flex items-center space-x-2 text-xs text-amber-400/90 font-mono pt-1">
-          <span>● BIS 916 Hallmarked Standards</span>
-          <span>•</span>
-          <span>100% Insured Custody</span>
-        </div>
-      </div>
-
-      <div>
-        <h4 class="text-xs font-bold text-white uppercase tracking-wider">Navigation</h4>
-        <div class="mt-4 flex flex-col space-y-2.5 text-sm">
-          <a routerLink="/dashboard" class="hover:text-amber-400 transition-colors">Client Portal</a>
-          <a routerLink="/kyc" class="hover:text-amber-400 transition-colors">KYC Verification</a>
-          <a routerLink="/loan-application" class="hover:text-amber-400 transition-colors">Apply for Loan</a>
-          <a routerLink="/about-us" class="hover:text-amber-400 transition-colors">About Us</a>
-          <a routerLink="/contact-us" class="hover:text-amber-400 transition-colors">Contact Support</a>
-        </div>
-      </div>
-
-      <div>
-        <h4 class="text-xs font-bold text-white uppercase tracking-wider">Compliance & Legal</h4>
-        <div class="mt-4 flex flex-col space-y-2.5 text-sm">
-          <a routerLink="/terms-of-service" class="hover:text-amber-400 transition-colors">Terms of Service</a>
-          <a routerLink="/privacy-policy" class="hover:text-amber-400 transition-colors">Privacy Policy</a>
-          <a routerLink="/loan-agreement" class="hover:text-amber-400 transition-colors">Master Loan Agreement</a>
-        </div>
-      </div>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer__row">
+      <div class="footer__monogram" role="img" aria-label="Star Finance">SF</div>
+      <ul class="footer__links">
+        <li><a routerLink="/about-us" class="footer__link">About us</a></li>
+        <li><a routerLink="/contact-us" class="footer__link">Contact us</a></li>
+        <li><a routerLink="/terms-of-service" class="footer__link">Terms of service</a></li>
+        <li><a routerLink="/privacy-policy" class="footer__link">Privacy policy</a></li>
+        <li><a routerLink="/loan-agreement" class="footer__link">Loan agreement</a></li>
+      </ul>
     </div>
-
-    <div class="my-8 border-t border-slate-800/80"></div>
-
-    <div class="flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-4">
-      <p>&copy; 2026 Star Finance Institutional Lending Platform. All Rights Reserved.</p>
-      
-      <div class="flex items-center space-x-6 text-slate-400">
-        <span>AES-256 Bit Encryption</span>
-        <span>•</span>
-        <span>ISO/IEC 27001 Certified Vaults</span>
-      </div>
-    </div>
+    <div class="footer__legal">&copy; 2026 Star Finance. All rights reserved.</div>
   </div>
 </footer>

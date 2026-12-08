@@ -1,4 +1,4 @@
-import { Component, Inject } from '@angular/core';
+import { ChangeDetectorRef, Component, Inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
@@ -14,42 +14,40 @@ interface DialogData {}
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   template: `
-    <div class="p-6">
-      <h2 class="text-2xl font-bold text-gray-800 mb-4">Change Password</h2>
-      <p *ngIf="errorMessage" class="mb-4 p-3 text-sm bg-red-100 text-red-700 border-l-4 border-red-500 rounded-lg">{{ errorMessage }}</p>
-      <p *ngIf="successMessage" class="mb-4 p-3 text-sm bg-green-100 text-green-700 border-l-4 border-green-500 rounded-lg">{{ successMessage }}</p>
-
+    <div class="dialog">
+      <div class="calc-card__head">
+        <h2 class="section-title">Change password</h2>
+      </div>
       <form [formGroup]="passwordForm" (ngSubmit)="onSubmit()">
-        
-        <div class="mb-4">
-          <label for="currentPassword" class="block text-sm font-medium text-gray-700">Current Password</label>
-          <input formControlName="currentPassword" type="password" id="currentPassword" placeholder="Enter current password" class="w-full px-4 py-2 mt-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          <div *ngIf="passwordForm.get('currentPassword')?.invalid && passwordForm.get('currentPassword')?.touched" class="text-xs text-red-500 mt-1">
-            Current password is required.
+        <div class="calc-form">
+          @if (errorMessage || successMessage) {
+            <div class="form-status is-visible" role="status">{{ errorMessage || successMessage }}</div>
+          }
+          <div>
+            <label for="currentPassword" class="calc-field__label">Current password</label>
+            <input formControlName="currentPassword" id="currentPassword" type="password" class="calc-input" autocomplete="current-password">
+            @if (passwordForm.get('currentPassword')?.invalid && passwordForm.get('currentPassword')?.touched) {
+              <div class="field-error">Enter your current password.</div>
+            }
+          </div>
+          <div>
+            <label for="newPassword" class="calc-field__label">New password</label>
+            <input formControlName="newPassword" id="newPassword" type="password" class="calc-input" autocomplete="new-password">
+            @if (passwordForm.get('newPassword')?.invalid && passwordForm.get('newPassword')?.touched) {
+              <div class="field-error">Use at least 8 characters.</div>
+            }
+          </div>
+          <div>
+            <label for="confirmPassword" class="calc-field__label">Confirm new password</label>
+            <input formControlName="confirmPassword" id="confirmPassword" type="password" class="calc-input" autocomplete="new-password">
+            @if (passwordForm.hasError('mismatch') && passwordForm.get('confirmPassword')?.touched) {
+              <div class="field-error">Passwords do not match.</div>
+            }
           </div>
         </div>
-
-        <div class="mb-4">
-          <label for="newPassword" class="block text-sm font-medium text-gray-700">New Password</label>
-          <input formControlName="newPassword" type="password" id="newPassword" placeholder="Enter new password" class="w-full px-4 py-2 mt-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          <div *ngIf="passwordForm.get('newPassword')?.invalid && passwordForm.get('newPassword')?.touched" class="text-xs text-red-500 mt-1">
-            Password must be at least 8 characters.
-          </div>
-        </div>
-
-        <div class="mb-6">
-          <label for="confirmPassword" class="block text-sm font-medium text-gray-700">Confirm New Password</label>
-          <input formControlName="confirmPassword" type="password" id="confirmPassword" placeholder="Confirm new password" class="w-full px-4 py-2 mt-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          <div *ngIf="passwordForm.get('confirmPassword')?.errors?.['mismatch'] && passwordForm.get('confirmPassword')?.touched" class="text-xs text-red-500 mt-1">
-            Passwords must match.
-          </div>
-        </div>
-
-        <div class="flex justify-end space-x-3">
-          <button type="button" (click)="dialogRef.close()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">Cancel</button>
-          <button type="submit" [disabled]="passwordForm.invalid || isSubmitting" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 disabled:bg-indigo-400 transition">
-            {{ isSubmitting ? 'Changing...' : 'Change Password' }}
-          </button>
+        <div class="dialog__actions">
+          <button type="button" (click)="dialogRef.close()" class="btn-outline">Cancel</button>
+          <button type="submit" [disabled]="passwordForm.invalid || isSubmitting" class="btn-calc-apply">{{ isSubmitting ? 'Saving…' : 'Change password' }}</button>
         </div>
       </form>
     </div>
@@ -60,11 +58,11 @@ export class ChangePasswordDialogComponent {
   errorMessage: string | null = null;
   successMessage: string | null = null;
   isSubmitting = false;
-  
+
   // NOTE: You'll need to define how to determine if the user is a customer or employee.
   // For simplicity, we assume the token authentication automatically routes the request
   // on the backend, or we pass the role via data. We'll stick to dynamic routing in onSubmit.
-  private isEmployee: boolean = false; 
+  private isEmployee: boolean = false;
 
   public userRole: string = 'customer';
 
@@ -72,6 +70,7 @@ export class ChangePasswordDialogComponent {
     public dialogRef: MatDialogRef<ChangePasswordDialogComponent>,
     private fb: FormBuilder,
     private authService: AuthService,
+    private cdr: ChangeDetectorRef,
     @Inject(MAT_DIALOG_DATA) public data: { userRole?: string } // Inject MatDialog data if needed
   ) {
     this.passwordForm = this.fb.group({
@@ -103,16 +102,16 @@ export class ChangePasswordDialogComponent {
         this.errorMessage = 'Please fix the errors in the form.';
         return;
     }
-    
+
     const { currentPassword, newPassword } = this.passwordForm.value;
-    const payload: ChangePasswordPayload = { currentPassword, newPassword };
+    const payload: ChangePasswordPayload = { currentPassword, newPassword };
 
     // 💡 CRITICAL FIX: Use the authoritative role from AuthService
     // This is robust against missing/incorrect data passed from the header.
     const baseEndpoint = this.userRole;
-  
+
   const endpoint = `auth/${baseEndpoint}/change-password`;
-    
+
     // If you need to support both roles from the same component, you would need to fetch the role.
     // Example for dual role: const endpoint = this.authService.isEmployee() ? 'employee/change-password' : 'customer/change-password';
 
@@ -120,6 +119,7 @@ export class ChangePasswordDialogComponent {
         next: () => {
             this.successMessage = 'Password updated successfully! Closing...';
             this.isSubmitting = false;
+            this.cdr.markForCheck();
             setTimeout(() => {
                 this.dialogRef.close(true); // Signal success
             }, 1200);
@@ -136,6 +136,7 @@ export class ChangePasswordDialogComponent {
             } else {
                 this.errorMessage = 'Failed to change password. Please try again.';
             }
+            this.cdr.markForCheck();
             console.error('Password change failed:', err);
         }
     });

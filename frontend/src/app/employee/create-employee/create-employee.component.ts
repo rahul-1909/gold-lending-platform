@@ -1,20 +1,13 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { HttpHeaders } from '@angular/common/http';
 import { AuthService } from '../../core/services/auth.service'; // Assuming AuthService for API base URL or token
 import { environment } from '../../../environments/environment';
 
-// Import Angular Material components (adjust imports based on your existing setup)
-import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatButtonModule } from '@angular/material/button';
-import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'app-create-employee',
@@ -22,12 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    MatCardModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatSelectModule,
-    MatIconModule
+    RouterLink
   ],
   templateUrl: './create-employee.component.html',
   styleUrls: ['./create-employee.component.css']
@@ -35,10 +23,10 @@ import { MatIconModule } from '@angular/material/icon';
 export class CreateEmployeeComponent implements OnInit {
   createEmployeeForm!: FormGroup;
   isLoading: boolean = false;
-  
+
   // Roles must match the backend Enum: BANK_ADMIN, BANK_STAFF
   employeeRoles: string[] = ['BANK_STAFF', 'BANK_ADMIN'];
-  
+
   // NOTE: In a real app, branch names would be fetched from the server.
   branchNames: string[] = ['Main Branch - NYC', 'Midtown Branch - LA', 'Virtual Banking'];
 
@@ -47,7 +35,8 @@ export class CreateEmployeeComponent implements OnInit {
     private http: HttpClient,
     private router: Router,
     private snackBar: MatSnackBar,
-    private authService: AuthService // Used here for getting base URL or similar setup
+    private authService: AuthService, // Used here for getting base URL or similar setup
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
@@ -60,6 +49,11 @@ export class CreateEmployeeComponent implements OnInit {
     });
   }
 
+  showError(name: string): boolean {
+    const control = this.createEmployeeForm.get(name);
+    return !!control && control.invalid && control.touched;
+  }
+
   onSubmit(): void {
   if (this.createEmployeeForm.invalid) {
     this.createEmployeeForm.markAllAsTouched();
@@ -67,9 +61,7 @@ export class CreateEmployeeComponent implements OnInit {
     return;
   }
 
-  setTimeout(() => {
-    this.isLoading = true;
-  }, 0);
+  this.isLoading = true;
 
   const formValue = this.createEmployeeForm.value;
   const apiUrl = `${environment.apiUrl}/api/customer/employee/create`;
@@ -94,10 +86,12 @@ export class CreateEmployeeComponent implements OnInit {
       console.log('SUCCESS: Employee Creation Request Accepted by Server.', response);
       this.isLoading = false;
       this.snackBar.open('Employee created successfully!', 'Close', { duration: 5000 });
-      this.createEmployeeForm.reset();
+      this.createEmployeeForm.reset({ username: '', password: '', fullName: '', role: '', branchName: '' });
+      this.cdr.markForCheck();
     },
     error: (error: HttpErrorResponse) => {
       this.isLoading = false;
+      this.cdr.markForCheck();
 
       let errorMessage = 'Failed to create employee.';
 

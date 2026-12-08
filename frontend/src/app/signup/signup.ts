@@ -4,6 +4,11 @@ import { Router, RouterLink } from '@angular/router';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../core/services/auth.service';
+import { Header } from '../core/header/header';
+import { Footer } from '../core/footer/footer';
+import { BrandMark } from '../shared/brand-mark';
+import { FieldIcon } from '../shared/field-icon';
+import { SocialButtons } from '../shared/social-buttons';
 import { environment } from '../../environments/environment';
 
 // Custom validator for password matching (returns error for the form group, without modifying controls)
@@ -19,7 +24,7 @@ export const passwordsMatchValidator: ValidatorFn = (control: AbstractControl): 
 @Component({
   selector: 'app-signup',
   standalone: true,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, Header, Footer, BrandMark, FieldIcon, SocialButtons],
   templateUrl: './signup.html',
   styleUrls: ['./signup.css']
 })
@@ -34,7 +39,7 @@ export class SignupComponent implements OnInit {
   passwordValidation = { minLength: false, hasUpperCase: false, hasLowerCase: false, hasNumber: false, hasSpecialChar: false };
 
   constructor(
-    private fb: FormBuilder, 
+    private fb: FormBuilder,
     private router: Router,
     private cdr: ChangeDetectorRef,
     private authService: AuthService  // Inject for backend registration call
@@ -67,7 +72,7 @@ export class SignupComponent implements OnInit {
     this.passwordValidation.hasNumber = REGEX.NUMBER.test(password);
     this.passwordValidation.hasSpecialChar = REGEX.SPECIAL_CHAR.test(password);
   }
-  
+
   onSubmit(): void {
     this.successMessage = null;
     this.errorMessage = null;

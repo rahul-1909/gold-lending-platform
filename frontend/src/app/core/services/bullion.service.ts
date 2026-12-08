@@ -13,11 +13,16 @@ export interface GoldRate {
   price?: string;    // Formatted string for template display (e.g., '₹ 7,180 /gm')
 }
 
+/** '24 Karat' -> '24K', the form the loan API and the forms use. */
+export function karatKey(karat: string): string {
+  return parseInt(karat, 10) + 'K';
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class BullionService {
-  private apiUrl = `${environment.apiUrl}/api/bullion/rates`; 
+  private apiUrl = `${environment.apiUrl}/api/bullion/rates`;
 
   constructor(private http: HttpClient) { }
 
@@ -27,7 +32,7 @@ export class BullionService {
         map(rates => rates.map(rate => ({
             ...rate,
             // Format the rate for display purposes in the template
-            price: `₹ ${rate.ratePerGram.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} /gm` 
+            price: `₹ ${rate.ratePerGram.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} /gm`
         })))
         // Note: Added comma formatting (e.g., 7180 -> 7,180) for better display
     );

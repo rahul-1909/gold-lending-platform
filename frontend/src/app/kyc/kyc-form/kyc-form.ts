@@ -1,14 +1,14 @@
 // src/app/kyc/kyc-form/kyc-form.ts
 
-import { Component, OnInit, Inject, PLATFORM_ID } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, Inject, PLATFORM_ID } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { AuthService } from '../../core/services/auth.service'; 
+import { AuthService } from '../../core/services/auth.service';
 import { UserService } from '../../core/services/user/user.service'; // 💡 FIX 1: Import UserService
 import { isPlatformBrowser } from '@angular/common';
-import { catchError, Observable, of, switchMap, tap } from 'rxjs'; // NEW: RxJS operators for cache fallback and error handling
+import { catchError, Observable, of, switchMap, take, tap } from 'rxjs'; // NEW: RxJS operators for cache fallback and error handling
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 
 // --- INTERFACES (Must be available, typically imported from user.service.ts or defined globally) ---
@@ -71,20 +71,20 @@ interface CustomerProfile {
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, MatSnackBarModule],
   templateUrl: './kyc-form.html',
-  styleUrls: ['./kyc-form.css'] 
+  styleUrls: ['./kyc-form.css']
 })
 export class KycFormComponent implements OnInit {
   kycForm!: FormGroup; // 💡 FIX 2: Correctly declared, holds the form controls
-  
+
   customerProfile: CustomerProfile | null = null;
   isKycVerified: boolean = false; // Correct property name
-  
+
   submitting = false;
   successMessage: string | null = null;
   errorMessage: string | null = null;
 
   // 💡 FIX 3: Declaring missing properties
-  customerId: number | null = null; 
+  customerId: number | null = null;
   userService: UserService; // Declaring UserService for scope access
 
   constructor(
@@ -93,6 +93,7 @@ export class KycFormComponent implements OnInit {
     private authService: AuthService,
     userService: UserService, // 💡 FIX 4: Injecting UserService in constructor
     private snackBar: MatSnackBar,
+    private cdr: ChangeDetectorRef,
     @Inject(PLATFORM_ID) private platformId: Object // NEW: Inject PLATFORM_ID for SSR checks
   ) {
     this.userService = userService; // Assigning injected UserService
@@ -103,7 +104,7 @@ export class KycFormComponent implements OnInit {
       duration: 4000,
       horizontalPosition: 'end',
       verticalPosition: 'top',
-      panelClass: isError ? ['bg-red-600', 'text-white'] : ['bg-green-600', 'text-white']
+      politeness: isError ? 'assertive' : 'polite'
     });
   }
 
@@ -129,7 +130,7 @@ export class KycFormComponent implements OnInit {
       existingLoans: ['', Validators.required],
       declaration: [false, Validators.requiredTrue]
     });
-    
+
     // NEW: SSR Safety: Skip initialization during server rendering
     if (!isPlatformBrowser(this.platformId)) {
       console.debug('KycFormComponent: Skipping initialization in SSR context.');
@@ -140,9 +141,9 @@ export class KycFormComponent implements OnInit {
     this.loadCustomerProfileSafely();
     // Note: The old kycForm.valueChanges logic was removed as it was related to loan calc.
   }
-  
+
   // NEW: Enhanced method with SSR check, cache fallback, and error handling
-  private loadCustomerProfileSafely(): void {
+  private loadCustomerProfileSafely(refresh = false): void {
     // NEW: SSR Safety: Skip API calls during server rendering
     if (!isPlatformBrowser(this.platformId)) {
       console.debug('KycFormComponent: Skipping profile load in SSR.');
@@ -151,8 +152,9 @@ export class KycFormComponent implements OnInit {
 
     // NEW: Prioritize cached profile for immediate pre-fill
     this.authService.currentProfile$.pipe(
+      take(1), // processProfile writes back to this stream
       switchMap(cachedProfile => {
-        if (cachedProfile) {
+        if (cachedProfile && !refresh) {
           console.log('loadCustomerProfileSafely: Cache hit; pre-filling from cache.');
           return of(cachedProfile);
         }
@@ -173,20 +175,21 @@ export class KycFormComponent implements OnInit {
       if (!this.customerProfile) {
         this.kycForm.enable();
       }
+      this.cdr.markForCheck();
     });
   }
 
   // UPDATED: Extracted logic from original loadCustomerProfile for reusability
   private processProfile(profile: any): void {
     this.customerProfile = profile;
-    this.isKycVerified = profile.kycStatus || false; 
-    
+    this.isKycVerified = profile.kycStatus || false;
+
     // Patch all received fields into the form
     this.kycForm.patchValue({
         fullName: profile.name,
         email: profile.email,
         mobileNumber: profile.mobileNumber,
-        aadhaarNumber: profile.aadhaar, 
+        aadhaarNumber: profile.aadhaar,
         panNumber: profile.panCard,
         dateOfBirth: profile.dateOfBirth,
         gender: profile.gender,
@@ -201,7 +204,7 @@ export class KycFormComponent implements OnInit {
         existingLoans: profile.existingLoans,
         // declaration should be false/unchecked by default even if verified
     });
-    
+
     // If KYC is already verified, disable core identity fields
     if (this.isKycVerified) {
         this.kycForm.get('fullName')?.disable();
@@ -223,7 +226,7 @@ export class KycFormComponent implements OnInit {
   onSubmit(): void {
     this.submitting = true;
 
-    if (!this.isKycVerified) { 
+    if (!this.isKycVerified) {
         // --- 1. Initial KYC Submission ---
         if (this.kycForm.valid && this.kycForm.get('declaration')?.value) {
             this.notify('Application for KYC submitted. Processing verification...');
@@ -233,16 +236,18 @@ export class KycFormComponent implements OnInit {
                 next: (response: any) => {
                     this.notify(`KYC verified successfully! Your KN Number is: ${response.knNumber}. Redirecting...`);
                     this.submitting = false;
-                    this.loadCustomerProfileSafely(); // NEW: Use safe reload
-                    
+                    this.cdr.markForCheck();
+                    this.loadCustomerProfileSafely(true); // Saved details changed, so skip the cache
+
                     setTimeout(() => {
                         this.router.navigate(['/dashboard']);
-                    }, 2500); 
+                    }, 2500);
                 },
                 error: (err: HttpErrorResponse) => {
                     this.notify(`KYC verification failed: ${err.error?.message || 'Server error'}`, true);
                     this.errorMessage = null; // Clear success message from display
                     this.submitting = false;
+                    this.cdr.markForCheck();
                 }
               });
         } else {
@@ -253,7 +258,7 @@ export class KycFormComponent implements OnInit {
     } else {
         // --- 2. Post-KYC Profile Update (Self-Service) ---
         // Check only the enabled, mutable fields for validity
-        if (this.kycForm.get('mobileNumber')?.valid && 
+        if (this.kycForm.get('mobileNumber')?.valid &&
             this.kycForm.get('address')?.valid &&
             this.kycForm.get('city')?.valid &&
             this.kycForm.get('state')?.valid &&
@@ -266,17 +271,19 @@ export class KycFormComponent implements OnInit {
         ) {
             this.notify('Submitting updated profile details...');
             // Use getRawValue() to include disabled (unchanged) core fields
-            const formData = this.kycForm.getRawValue(); 
+            const formData = this.kycForm.getRawValue();
 
             this.authService.submitKyc(formData).subscribe({
                 next: (response: any) => {
                     this.notify('Profile updated successfully!');
                     this.submitting = false;
-                    this.loadCustomerProfileSafely(); // NEW: Use safe reload
+                    this.cdr.markForCheck();
+                    this.loadCustomerProfileSafely(true); // Saved details changed, so skip the cache
                 },
                 error: (err: HttpErrorResponse) => {
                     this.notify(`Profile update failed: ${err.error?.message || 'Server error'}`, true);
                     this.submitting = false;
+                    this.cdr.markForCheck();
                 }
             });
         } else {
@@ -285,6 +292,11 @@ export class KycFormComponent implements OnInit {
             this.submitting = false;
         }
     }
+  }
+
+  showError(name: string): boolean {
+    const control = this.kycForm.get(name);
+    return !!control && control.invalid && control.touched;
   }
 
   get f() { return this.kycForm.controls; }

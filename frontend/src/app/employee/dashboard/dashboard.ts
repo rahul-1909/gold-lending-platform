@@ -1,10 +1,11 @@
 // src/app/employee/dashboard/dashboard.ts
 
 import { Component, OnInit, signal, computed, effect, Inject, PLATFORM_ID } from '@angular/core'; // <-- Add Inject, PLATFORM_ID
-import { CommonModule, NgClass, isPlatformBrowser } from '@angular/common'; // <-- Add isPlatformBrowser
+import { CommonModule, isPlatformBrowser } from '@angular/common'; // <-- Add isPlatformBrowser
 import { RouterLink } from '@angular/router';
-import { UserService, Loan } from '../../core/services/user/user.service'; 
-import { HttpErrorResponse } from '@angular/common/http'; 
+import { statusKey, statusLabel } from '../../shared/loan-status';
+import { UserService, Loan } from '../../core/services/user/user.service';
+import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService, EmployeeProfile } from '../../core/services/auth.service';
 
 interface StatCard {
@@ -16,11 +17,16 @@ interface StatCard {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, NgClass],
+  imports: [CommonModule, RouterLink],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.css']
 })
-export class DashboardComponent implements OnInit { 
+export class DashboardComponent implements OnInit {
+  readonly statusLabel = statusLabel;
+  /** Statuses where staff, not the customer, act next. */
+  readonly needsStaff = (status: string) =>
+    ['PENDING', 'GOLD_SUBMITTED', 'EVALUATED', 'OFFER_ACCEPTED', 'PAID_FINE'].includes(statusKey(status));
+
   // Signals for reactive state
   userName = signal<string>('Employee');
   private loansSignal = signal<Loan[]>([]);
@@ -38,27 +44,27 @@ export class DashboardComponent implements OnInit {
   statCards = computed(() => {
     const loans = this.loansSignal();
     return [
-      { title: 'Total Requests', count: loans.length, active: true },
-      { title: 'Pending/Review', count: loans.filter(l => 
+      { title: 'Total', count: loans.length, active: true },
+      { title: 'To review', count: loans.filter(l =>
         l.status === 'PENDING' || l.status === 'REJECTED_FOR_REVIEW'
-      ).length, active: false }, 
-      { title: 'Ready for Eval', count: loans.filter(l => 
+      ).length, active: false },
+      { title: 'Verified or evaluated', count: loans.filter(l =>
         l.status === 'VERIFIED' || l.status === 'EVALUATED'
-      ).length, active: false }, 
-      { title: 'Offer/Disbursed', count: loans.filter(l => 
-        l.status === 'OFFER_MADE' || 
-        l.status === 'OFFER_ACCEPTED' || 
+      ).length, active: false },
+      { title: 'Offered or paid out', count: loans.filter(l =>
+        l.status === 'OFFER_MADE' ||
+        l.status === 'OFFER_ACCEPTED' ||
         l.status === 'DISBURSED'
       ).length, active: false },
-      { title: 'Rejected', count: loans.filter(l => 
-        l.status === 'REJECTED' || 
+      { title: 'Rejected', count: loans.filter(l =>
+        l.status === 'REJECTED' ||
         l.status === 'OFFER_REJECTED'
       ).length, active: false }
     ] as StatCard[];
   });
 
   constructor(
-    private userService: UserService, 
+    private userService: UserService,
     private authService: AuthService,
     // 🛑 CRITICAL INJECTION: Add PLATFORM_ID
     @Inject(PLATFORM_ID) private platformId: Object
@@ -71,7 +77,7 @@ export class DashboardComponent implements OnInit {
         this.loansSignal.set(loans.filter(l => l.id));
       });
     });
-  } 
+  }
 
   ngOnInit(): void {
     // 🛑 CRITICAL FIX: Gate all protected API calls
@@ -79,13 +85,13 @@ export class DashboardComponent implements OnInit {
     // Fetch and update profile (signal set triggers CD automatically)
     this.authService.getEmployeeProfile().subscribe({
       next: (profile: EmployeeProfile) => {
-        this.userName.set(profile.fullName || profile.username || 'Employee'); 
+        this.userName.set(profile.fullName || profile.username || 'Employee');
       },
       error: (err: HttpErrorResponse) => {
         console.error('Failed to fetch employee profile for dashboard:', err);
         if (err.status === 401) {
           this.authService.logout();
-          this.userName.set('Guest'); 
+          this.userName.set('Guest');
         }
       }
     });

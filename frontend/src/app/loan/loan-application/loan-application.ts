@@ -1,9 +1,11 @@
 // src/app/loan/loan-application/loan-application.ts
 
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { BullionService, karatKey } from '../../core/services/bullion.service';
+import { InrPipe } from '../../shared/inr.pipe';
 // Assuming UserService is now UserService (class name) and file is user.service.ts
 import { UserService } from '../../core/services/user/user.service'; // Adjust path/name if necessary
 import { debounceTime } from 'rxjs';
@@ -46,27 +48,29 @@ interface LoanSubmitResponse {
 @Component({
   selector: 'app-loan-application',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatSnackBarModule],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, MatSnackBarModule, InrPipe],
   templateUrl: './loan-application.html',
   styleUrls: ['./loan-application.css']
 })
 export class LoanApplication implements OnInit {
   loanForm!: FormGroup;
   estimatedLoanAmount: number = 0;
-  
-  // FIX TS2339: Property 'kycVerified' does not exist on type 'LoanApplication'
-  kycVerified: boolean = false; 
-  customerId: number | null = null; 
 
-  private liveGoldRates = { '8K': 2385, '16K': 4771, '18K': 5367, '22K': 6560, '24K': 7157 };
+  /** null until the customer's details have loaded */
+  kycVerified: boolean | null = null;
+  customerId: number | null = null;
+
+  private liveGoldRates: Record<string, number> = {};
   private LTV_RATIO = 0.75;
 
   // Constructor adjusted to use UserService (assuming class name)
   constructor(
     private fb: FormBuilder,
-    private userService: UserService, 
+    private userService: UserService,
     private router: Router,
-    private snackBar: MatSnackBar
+    private snackBar: MatSnackBar,
+    private bullionService: BullionService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
@@ -77,13 +81,13 @@ export class LoanApplication implements OnInit {
       gender: [{ value: '', disabled: true }, Validators.required],
       mobileNumber: [{ value: '', disabled: true }, [Validators.required, Validators.pattern("^[0-9]{10}$")]],
       emailId: [{ value: '', disabled: true }, [Validators.required, Validators.email]],
-      
+
       // Gold Details (Editable)
       itemType: ['', Validators.required],
       numberOfItems: [1, [Validators.required, Validators.min(1)]],
       purity: ['', Validators.required],
       netWeight: ['', [Validators.required, Validators.min(0.1)]],
-      photos: [null], 
+      photos: [null],
 
       // Financial & Bank Details (Only amountSeeking is editable)
       amountSeeking: ['', [Validators.required, Validators.min(1000)]],
@@ -98,21 +102,32 @@ export class LoanApplication implements OnInit {
 
     this.fetchCustomerPrefillDetails();
 
+    this.bullionService.getLiveGoldRates().subscribe({
+      next: rates => {
+        rates.forEach(r => (this.liveGoldRates[karatKey(r.karat)] = r.ratePerGram));
+        this.calculateEstimate(this.f['purity'].value, this.f['netWeight'].value);
+        this.cdr.markForCheck();
+      },
+      error: err => console.error('Could not fetch gold rates:', err)
+    });
+
     this.loanForm.valueChanges.pipe(
       debounceTime(300)
-    ).subscribe(values => {
+    ).subscribe(() => {
       this.calculateEstimate(this.f['purity'].value, this.f['netWeight'].value);
+      this.cdr.markForCheck();
     });
   }
 
   // NEW METHOD: Fetches customer details for pre-filling and checks KYC status
   private fetchCustomerPrefillDetails(): void {
-    // FIX TS2339: Property 'getPrefillDetails' does not exist on type 'UserService' 
+    // FIX TS2339: Property 'getPrefillDetails' does not exist on type 'UserService'
     // This is fixed by defining getPrefillDetails() in the UserService.
     this.userService.getPrefillDetails().subscribe({
       next: (data: CustomerDetailsResponse) => {
         this.customerId = data.id;
         this.kycVerified = data.kycVerified;
+        this.cdr.markForCheck();
 
         if (this.kycVerified) {
           this.loanForm.patchValue({
@@ -133,8 +148,9 @@ export class LoanApplication implements OnInit {
         }
       },
       // FIX TS7006: Parameter 'err' implicitly has an 'any' type.
-      error: (err: any) => { 
+      error: (err: any) => {
         this.kycVerified = false;
+        this.cdr.markForCheck();
         //this.snackBar.open('Error fetching details. Is KYC verified?', 'Error', { duration: 5000, verticalPosition: 'top' });
         console.error('API Error:', err);
       }
@@ -142,8 +158,8 @@ export class LoanApplication implements OnInit {
   }
 
   private calculateEstimate(purity: string, netWeight: number): void {
-    if (purity && netWeight > 0) {
-      const rate = this.liveGoldRates[purity as keyof typeof this.liveGoldRates];
+    const rate = this.liveGoldRates[purity];
+    if (rate && netWeight > 0) {
       const totalValue = rate * netWeight;
       this.estimatedLoanAmount = totalValue * this.LTV_RATIO;
     } else {
@@ -156,12 +172,11 @@ export class LoanApplication implements OnInit {
         this.snackBar.open('Application failed. KYC is not verified or Customer ID is missing.', 'Close', {
           duration: 4000,
           horizontalPosition: 'end',
-          verticalPosition: 'top',
-          panelClass: ['bg-red-600', 'text-white']
+          verticalPosition: 'top'
         });
         return;
     }
-    
+
     if (this.loanForm.valid) {
       const rawData = this.loanForm.getRawValue();
 
@@ -176,29 +191,32 @@ export class LoanApplication implements OnInit {
         photos: rawData.photos,
         acknowledgement: rawData.acknowledgement
       };
-      
+
       this.userService.addLoan(payload).subscribe({
-        next: (response: LoanSubmitResponse) => { 
+        next: (response: LoanSubmitResponse) => {
           this.snackBar.open('Loan application submitted successfully! Reference ID: ' + response.rid, 'Close', {
             duration: 5000,
             horizontalPosition: 'end',
-            verticalPosition: 'top',
-            panelClass: ['bg-green-600', 'text-white']
+            verticalPosition: 'top'
           });
           this.router.navigate(['/dashboard']);
         },
-        error: (err: any) => { 
+        error: (err: any) => {
           this.snackBar.open('Submission failed: ' + (err.error?.message || 'Server error'), 'Close', {
             duration: 4000,
             horizontalPosition: 'end',
-            verticalPosition: 'top',
-            panelClass: ['bg-red-600', 'text-white']
+            verticalPosition: 'top'
           });
         }
       });
     } else {
       this.loanForm.markAllAsTouched();
     }
+  }
+
+  showError(name: string): boolean {
+    const control = this.loanForm.get(name);
+    return !!control && control.invalid && control.touched;
   }
 
   get f() { return this.loanForm.controls; }

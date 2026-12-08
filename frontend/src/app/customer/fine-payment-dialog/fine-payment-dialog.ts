@@ -3,6 +3,7 @@
 import { Component, Inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatDialogRef, MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { InrPipe } from '../../shared/inr.pipe';
 import { Loan } from '../../core/services/user';
 
 // Define the data structure expected by this dialog
@@ -14,12 +15,12 @@ interface FineDialogData {
 @Component({
   selector: 'app-fine-payment-dialog',
   standalone: true,
-  imports: [CommonModule, MatDialogModule],
+  imports: [CommonModule, MatDialogModule, InrPipe],
   templateUrl: './fine-payment-dialog.html',
   styleUrls: ['./fine-payment-dialog.css']
 })
 export class FinePaymentDialogComponent {
-  
+
   // Inject the dialog reference and the loan/fine data
   constructor(
     public dialogRef: MatDialogRef<FinePaymentDialogComponent>,

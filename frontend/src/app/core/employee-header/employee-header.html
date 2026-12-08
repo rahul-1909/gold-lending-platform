@@ -1,52 +1,35 @@
-<header class="bg-slate-950/85 backdrop-blur-xl border-b border-slate-800/80 sticky top-0 z-50 transition-all">
-  <nav class="container mx-auto px-6 py-3.5 flex justify-between items-center">
-    
-    <!-- Brand Logo -->
-    <div class="flex items-center space-x-3">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-indigo-700 p-0.5 shadow-md shadow-indigo-500/20">
-        <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
-          <svg class="w-5 h-5 text-indigo-400" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2L14.39 8.26L21 9.27L16.5 14.14L17.77 21L12 17.77L6.23 21L7.5 14.14L3 9.27L9.61 8.26L12 2Z"/>
-          </svg>
-        </div>
-      </div>
-      <a routerLink="/employee/dashboard" class="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
-        <span>Star Finance</span>
-        <span class="text-[10px] uppercase font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">STAFF PORTAL</span>
+<header class="site-nav">
+  <div class="container site-nav__inner">
+    <div class="site-nav__left">
+      <a routerLink="/employee/dashboard" class="brand" aria-label="Star Finance staff portal">
+        <app-brand-mark />
+        <span class="brand__wordmark">Star Finance</span>
       </a>
+      <ul class="site-nav__links">
+        <li><a routerLink="/employee/dashboard" routerLinkActive="is-active" class="nav-link">Loan requests</a></li>
+      </ul>
     </div>
 
-    <!-- Right Controls -->
-    <div class="flex items-center space-x-4">
-      <button *ngIf="isAdmin()" 
-              (click)="navigateToCreateEmployee()"
-              class="bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold py-2 px-4 rounded-xl shadow-lg shadow-amber-500/20 transition-all duration-200 text-xs uppercase tracking-wider flex items-center space-x-1.5">
-        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
-        <span>Provision Staff</span>
-      </button>
-
-      <div class="relative">
-        <button (click)="toggleDropdown()" class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 text-indigo-300 flex items-center justify-center font-bold text-sm hover:border-indigo-400 transition-colors">
+    <div class="site-nav__right">
+      @if (isAdmin()) {
+        <button type="button" (click)="navigateToCreateEmployee()" class="btn-dark btn-dark--product">Add employee</button>
+      }
+      <div class="account-menu" (click)="$event.stopPropagation()">
+        <button type="button" class="account-btn" (click)="toggleDropdown()"
+                [attr.aria-label]="'Account menu for ' + userName" [attr.aria-expanded]="isDropdownOpen">
           {{ employeeInitial$ | async }}
         </button>
-
-        <div *ngIf="isDropdownOpen" class="absolute right-0 mt-3 w-52 bg-slate-900/95 backdrop-blur-2xl rounded-2xl shadow-2xl py-2 z-50 border border-slate-800 text-sm">
-          <div class="px-4 py-2 border-b border-slate-800">
-            <p class="text-xs text-slate-400">Authenticated Role</p>
-            <p class="text-xs font-bold text-indigo-400 mt-0.5 uppercase">{{ isAdmin() ? 'Bank Administrator' : 'Loan Evaluation Officer' }}</p>
-          </div>
-          <a (click)="openChangePasswordDialog()" 
-             class="flex items-center space-x-2.5 px-4 py-2.5 text-slate-300 hover:text-white hover:bg-slate-800/60 cursor-pointer transition-colors">
-            <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
-            <span>Change Password</span>
-          </a>
-          <div class="border-t border-slate-800 my-1"></div>
-          <a (click)="logout()" class="flex items-center space-x-2.5 px-4 py-2.5 text-red-400 hover:bg-red-950/30 cursor-pointer transition-colors">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-            <span>Sign Out</span>
-          </a>
+        <div class="account-dropdown" [class.is-open]="isDropdownOpen">
+          <div class="account-dropdown__name">{{ userName }}</div>
+          <div class="account-dropdown__kn">{{ isAdmin() ? 'Bank administrator' : 'Bank staff' }}</div>
+          <a routerLink="/employee/dashboard" (click)="isDropdownOpen = false" class="account-dropdown__item">Loan requests</a>
+          @if (isAdmin()) {
+            <a routerLink="/employee/create" (click)="isDropdownOpen = false" class="account-dropdown__item">Add employee</a>
+          }
+          <button type="button" (click)="openChangePasswordDialog()" class="account-dropdown__item">Change password</button>
+          <button type="button" (click)="logout()" class="account-dropdown__item">Sign out</button>
         </div>
       </div>
     </div>
-  </nav>
+  </div>
 </header>
