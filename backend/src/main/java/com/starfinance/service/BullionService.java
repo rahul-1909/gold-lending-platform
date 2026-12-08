@@ -10,11 +10,16 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,11 +29,19 @@ public class BullionService {
 
     private static final Logger log = LoggerFactory.getLogger(BullionService.class);
     private static final String GOLD_API_URL = "https://api.gold-api.com/price/XAU/INR";
+    // Daily price on a CDN, used when the main API is unreachable
+    private static final String BACKUP_API_URL =
+            "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/xau.min.json";
+    private static final Duration REFRESH_AFTER = Duration.ofHours(6);
+    private static final Duration LIVE_FOR = Duration.ofHours(12);
     private static final double TROY_OUNCE_TO_GRAMS = 31.1034768;
 
     private final GoldRateRepository goldRateRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = createRestTemplate();
+
+    /** When a market price was last stored; null until the first success after startup. */
+    private volatile Instant lastMarketUpdate;
 
     /**
      * Fetch all current rates from database (or populate if empty).
@@ -40,71 +53,102 @@ public class BullionService {
             entities = goldRateRepository.findAll();
         }
 
+        boolean live = updatedWithin(LIVE_FOR);
         return entities.stream()
                 .map(entity -> new GoldRateResponse(
                         entity.getKaratLabel(),
-                        entity.getRatePerGram().doubleValue()
+                        entity.getRatePerGram().doubleValue(),
+                        live
                 ))
                 .toList();
     }
 
-    /**
-     * Automatically update gold rates on startup, and every 6 hours.
-     */
     @PostConstruct
     public void init() {
         refreshLiveGoldRates();
     }
 
-    @Scheduled(fixedRate = 21600000) // Every 6 hours
+    /**
+     * Refresh every 6 hours. Checking every 10 minutes means a failed refresh is retried soon.
+     */
+    @Scheduled(fixedRate = 600000)
     public void scheduledUpdate() {
-        log.info("Running scheduled bullion rate update from live market API...");
-        refreshLiveGoldRates();
+        if (!updatedWithin(REFRESH_AFTER)) {
+            refreshLiveGoldRates();
+        }
     }
 
     /**
-     * Connect to free live gold market API and update rates in the database.
+     * Store the current market price, trying the backup source if the main one fails.
      */
     public synchronized void refreshLiveGoldRates() {
-        try {
-            log.info("Fetching real-time gold price (XAU/INR) from {}", GOLD_API_URL);
-            String jsonResponse = restTemplate.getForObject(GOLD_API_URL, String.class);
-            if (jsonResponse == null || jsonResponse.isBlank()) {
-                log.warn("Received empty response from gold API. Keeping existing database rates.");
-                return;
-            }
-
-            JsonNode root = objectMapper.readTree(jsonResponse);
-            JsonNode priceNode = root.get("price");
-            if (priceNode == null || !priceNode.isNumber()) {
-                log.warn("Missing 'price' field in gold API response: {}", jsonResponse);
-                return;
-            }
-
-            double xauInrOunce = priceNode.asDouble();
-            // Convert troy ounce to 1 gram:
-            double rawRatePerGram24K = xauInrOunce / TROY_OUNCE_TO_GRAMS;
-            
-            // Indian retail gold benchmark typically includes domestic customs/duties (~5.5%)
-            double benchmark24K = Math.round(rawRatePerGram24K * 1.055);
-            double benchmark22K = Math.round(benchmark24K * (22.0 / 24.0));
-            double benchmark18K = Math.round(benchmark24K * (18.0 / 24.0));
-            double benchmark14K = Math.round(benchmark24K * (14.0 / 24.0));
-            double benchmark8K  = Math.round(benchmark24K * (8.0 / 24.0));
-
-            log.info("Live market calculated Indian rates -> 24K: ₹{}/g, 22K: ₹{}/g", benchmark24K, benchmark22K);
-
-            updateOrInsertRate("24 Karat", BigDecimal.valueOf(benchmark24K));
-            updateOrInsertRate("22 Karat", BigDecimal.valueOf(benchmark22K));
-            updateOrInsertRate("18 Karat", BigDecimal.valueOf(benchmark18K));
-            updateOrInsertRate("14 Karat", BigDecimal.valueOf(benchmark14K));
-            updateOrInsertRate("8 Karat",  BigDecimal.valueOf(benchmark8K));
-
-            log.info("Successfully updated real-time bullion rates in database.");
-        } catch (Exception e) {
-            log.error("Failed to fetch or update live bullion rates from external API: {}. Fallback to DB.", e.getMessage());
-            ensureFallbackSeedRates();
+        Double ouncePrice = fetchMainPrice();
+        if (ouncePrice == null) {
+            ouncePrice = fetchBackupPrice();
         }
+        if (ouncePrice == null) {
+            log.error("No gold price source is reachable. Keeping the stored rates.");
+            ensureFallbackSeedRates();
+            return;
+        }
+
+        // Indian retail gold benchmark typically includes domestic customs/duties (~5.5%)
+        double benchmark24K = Math.round(ouncePrice / TROY_OUNCE_TO_GRAMS * 1.055);
+        for (int karat : new int[]{24, 22, 18, 14, 8}) {
+            updateOrInsertRate(karat + " Karat", BigDecimal.valueOf(Math.round(benchmark24K * karat / 24.0)));
+        }
+        lastMarketUpdate = Instant.now();
+        log.info("Updated gold rates from the market. 24K: INR {}/g", benchmark24K);
+    }
+
+    private Double fetchMainPrice() {
+        try {
+            return positivePrice(fetchJson(GOLD_API_URL).path("price"));
+        } catch (Exception e) {
+            log.warn("Main gold price source failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private Double fetchBackupPrice() {
+        try {
+            JsonNode root = fetchJson(BACKUP_API_URL);
+            LocalDate date = LocalDate.parse(root.path("date").asText());
+            if (date.isBefore(LocalDate.now(ZoneOffset.UTC).minusDays(3))) {
+                throw new IllegalStateException("price is out of date: " + date);
+            }
+            return positivePrice(root.path("xau").path("inr"));
+        } catch (Exception e) {
+            log.warn("Backup gold price source failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private JsonNode fetchJson(String url) throws Exception {
+        String body = restTemplate.getForObject(url, String.class);
+        if (body == null || body.isBlank()) {
+            throw new IllegalStateException("empty response");
+        }
+        return objectMapper.readTree(body);
+    }
+
+    private static double positivePrice(JsonNode price) {
+        if (!price.isNumber() || price.asDouble() <= 0) {
+            throw new IllegalStateException("no usable price in response");
+        }
+        return price.asDouble();
+    }
+
+    private boolean updatedWithin(Duration age) {
+        Instant updated = lastMarketUpdate;
+        return updated != null && updated.isAfter(Instant.now().minus(age));
+    }
+
+    private static RestTemplate createRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(5));
+        factory.setReadTimeout(Duration.ofSeconds(10));
+        return new RestTemplate(factory);
     }
 
     private void updateOrInsertRate(String karatLabel, BigDecimal ratePerGram) {

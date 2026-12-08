@@ -10,6 +10,7 @@ import { environment } from '../../../environments/environment';
 export interface GoldRate {
   karat: string;     // e.g., '24 Karat'
   ratePerGram: number; // e.g., 7180.00
+  live?: boolean;    // False when the backend is serving stored or fallback rates
   price?: string;    // Formatted string for template display (e.g., '₹ 7,180 /gm')
 }
 

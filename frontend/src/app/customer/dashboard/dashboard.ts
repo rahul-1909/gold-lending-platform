@@ -50,6 +50,7 @@ export class DashboardComponent implements OnInit {
   knNumber: string | null = null;
   loans: Loan[] = [];
   rates: RateItem[] = [];
+  ratesLive = false;
   calculatorForm!: FormGroup;
   estimatedValue: number = 0;
   private liveGoldRates: { [key: string]: number } = {};
@@ -102,6 +103,7 @@ export class DashboardComponent implements OnInit {
         .map(r => ({ label: karatKey(r.karat), rate: r.ratePerGram }))
         .filter(r => r.label !== '8K');
 
+      this.ratesLive = rates.length > 0 && rates.every(r => r.live);
       rates.forEach(item => {
         this.liveGoldRates[karatKey(item.karat)] = item.ratePerGram;
       });

@@ -13,12 +13,12 @@ export interface RateItem {
   imports: [InrPipe],
   styles: ':host { display: block; }',
   template: `
-    <section id="gold-rates" class="rate-strip" aria-label="Today's gold rate">
+    <section id="gold-rates" class="rate-strip" aria-label="Gold rate">
       <div class="container rate-strip__inner">
         <div class="rate-strip__left">
           <div class="rate-strip__heading">
-            <span>Today's Gold Rate</span>
-            <span class="rate-strip__live">Live</span>
+            <span>{{ live ? "Today's Gold Rate" : 'Gold Rate' }}</span>
+            @if (live) { <span class="rate-strip__live">Live</span> }
           </div>
           <div class="rate-strip__values">
             @for (item of rates; track item.label) {
@@ -29,7 +29,7 @@ export interface RateItem {
             }
           </div>
         </div>
-        <div class="rate-strip__updated">Live rates from Star Finance</div>
+        <div class="rate-strip__updated">{{ live ? 'Live rates from Star Finance' : 'Indicative rates' }}</div>
       </div>
       <div class="rate-strip__rule" aria-hidden="true"></div>
     </section>
@@ -37,4 +37,5 @@ export interface RateItem {
 })
 export class RateStrip {
   @Input({ required: true }) rates: RateItem[] = [];
+  @Input() live = false;
 }

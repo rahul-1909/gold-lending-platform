@@ -33,6 +33,7 @@ export class LoginComponent implements OnInit {
   successMessage: string | null = null;
 
   rates: RateItem[] = [{ label: '24K Gold', rate: null }, { label: '22K Gold', rate: null }];
+  ratesLive = false;
 
   constructor(
     private fb: FormBuilder,
@@ -267,6 +268,7 @@ export class LoginComponent implements OnInit {
       next: (rates: GoldRate[]) => {
         const rateFor = (key: string) => rates.find(r => karatKey(r.karat) === key)?.ratePerGram ?? null;
         this.rates = [{ label: '24K Gold', rate: rateFor('24K') }, { label: '22K Gold', rate: rateFor('22K') }];
+        this.ratesLive = rates.length > 0 && rates.every(r => r.live);
         this.cdr.markForCheck();
       },
       error: (err) => {
